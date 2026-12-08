@@ -15,7 +15,7 @@ import translate  # noqa: E402  (the catalogues and the keys the web app uses)
 
 GENERIC = {'tmdbKey': '', 'tmdbRegion': '', 'latitude': '', 'longitude': '', 'city': '', 'language': 'auto',
            'currency': '', 'temperature': 'auto', 'theme': 'auto', 'showCrypto': True, 'hideAnimation': False, 'kidsPicks': False, 'hideApps': [],
-           'shelfApps': [], 'drawerFirst': False, 'smartHub': False, 'openPicksIn': 'apps', 'clockFormat': 'auto'}
+           'shelfApps': [], 'drawerFirst': False, 'smartHub': False, 'openPicksIn': 'apps', 'clockFormat': 'auto', 'skin': 'off'}
 
 
 def config_from_args(args):
@@ -86,7 +86,20 @@ def read_config(path):
         'rpdbKey': values.get('rpdb_key', '').strip(),
         # Trakt (Home Settings > Trakt): only the Client ID of the person's own API app; no secret (device code with PKCE).
         'traktClientId': values.get('trakt_client_id', '').strip(),
+        # The look (web/skin.css, web/skin.js): off is the original; lens, blend and bloom mix Liquid Glass with
+        # Material 3 Expressive, from mostly glass to mostly Material. Needs backdrop-filter (Tizen 5+, webOS 5+).
+        'skin': skin(values.get('skin', 'off')),
     }
+
+
+SKINS = ('off', 'lens', 'blend', 'bloom')
+
+
+def skin(value):
+    v = (value or 'off').strip().lower()
+    if v not in SKINS:
+        sys.exit('config.properties: skin must be one of %s (got "%s")' % (', '.join(SKINS), value))
+    return v
 
 
 def coins():
@@ -134,7 +147,7 @@ def files(config, made_by):
     # Tizen 2.4. Same family, same OFL licence.
     fonts = os.path.join(web, 'fonts')
     for name in sorted(os.listdir(fonts)):
-        if name.endswith('.woff2'):
+        if name.endswith('.woff2') or (name.startswith('OFL') and name.endswith('.txt')):
             with open(os.path.join(fonts, name), 'rb') as f:
                 out['fonts/' + name] = f.read()
     return out

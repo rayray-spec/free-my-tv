@@ -1,0 +1,362 @@
+/*
+ * The skins (config.properties: skin=lens | blend | bloom), over home.css: Liquid Glass mixed with Material 3 Expressive.
+ *   lens   mostly glass: clear lensed glass over the pick's photo, light type
+ *   blend  half and half: tinted glass, Material's dynamic color and connected tabs, focus rings
+ *   bloom  mostly Material: tonal surfaces and big expressive shapes, frosted glass, heavy rounded type, shapes that turn
+ * Light by day and dark by night, as the original (body.night, from the sunset or Home Settings > Theme > Schedule).
+ * Colors are roles ("r, g, b") that skin.js takes from the focused pick's photo: --d-* for the day, --n-* for the night.
+ * Sizes and places stay home.js's: only looks change here. Needs backdrop-filter (Tizen 5+, webOS 5+).
+ */
+
+@font-face {
+  font-family: 'Google Sans Flex';
+  src: url('fonts/GoogleSansFlex.woff2') format('woff2-variations'), url('fonts/GoogleSansFlex.woff2') format('woff2');
+  font-weight: 1 1000;
+  font-stretch: 25% 151%;
+  font-style: normal;
+}
+
+/* MARK: - Roles and materials */
+
+body.skin {
+  /* Before skin.js's first palette: a deep sea blue. */
+  --d-primary: 38, 94, 168; --d-on-primary: 252, 252, 255; --d-primary-c: 210, 226, 250; --d-on-primary-c: 22, 52, 98;
+  --d-secondary-c: 226, 232, 242; --d-on-secondary-c: 52, 62, 80; --d-tertiary: 110, 84, 170; --d-tertiary-c: 232, 222, 250;
+  --d-on-tertiary-c: 64, 44, 110; --d-surface: 246, 248, 251; --d-surface-c: 236, 239, 244; --d-surface-hi: 226, 230, 237;
+  --d-on-surface: 26, 30, 38; --d-on-surface-v: 92, 100, 114; --d-outline: 146, 154, 168;
+  --n-primary: 166, 200, 248; --n-on-primary: 16, 48, 92; --n-primary-c: 30, 70, 128; --n-on-primary-c: 220, 232, 252;
+  --n-secondary-c: 46, 54, 68; --n-on-secondary-c: 216, 224, 238; --n-tertiary: 206, 190, 248; --n-tertiary-c: 74, 56, 124;
+  --n-on-tertiary-c: 236, 226, 252; --n-surface: 16, 19, 25; --n-surface-c: 26, 30, 37; --n-surface-hi: 36, 41, 49;
+  --n-on-surface: 236, 239, 244; --n-on-surface-v: 186, 194, 206; --n-outline: 120, 128, 142;
+
+  --primary: var(--d-primary); --on-primary: var(--d-on-primary); --primary-c: var(--d-primary-c); --on-primary-c: var(--d-on-primary-c);
+  --secondary-c: var(--d-secondary-c); --on-secondary-c: var(--d-on-secondary-c); --tertiary: var(--d-tertiary);
+  --tertiary-c: var(--d-tertiary-c); --on-tertiary-c: var(--d-on-tertiary-c); --surface: var(--d-surface);
+  --surface-c: var(--d-surface-c); --surface-hi: var(--d-surface-hi); --on-surface: var(--d-on-surface);
+  --on-surface-v: var(--d-on-surface-v); --outline: var(--d-outline);
+
+  /* Material 3 Expressive motion: springs that overshoot a little (spatial), and plain fades (effects). */
+  --spring: cubic-bezier(0.34, 1.42, 0.44, 1);
+  --spring-fast: cubic-bezier(0.38, 1.6, 0.4, 1);
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+
+  font-family: 'Google Sans Flex', 'Inter', 'SamsungOne', 'Helvetica Neue', Arial, sans-serif;
+  font-variation-settings: 'ROND' var(--rond, 100);
+  color: rgb(var(--on-surface));
+}
+body.skin.night {
+  --primary: var(--n-primary); --on-primary: var(--n-on-primary); --primary-c: var(--n-primary-c); --on-primary-c: var(--n-on-primary-c);
+  --secondary-c: var(--n-secondary-c); --on-secondary-c: var(--n-on-secondary-c); --tertiary: var(--n-tertiary);
+  --tertiary-c: var(--n-tertiary-c); --on-tertiary-c: var(--n-on-tertiary-c); --surface: var(--n-surface);
+  --surface-c: var(--n-surface-c); --surface-hi: var(--n-surface-hi); --on-surface: var(--n-on-surface);
+  --on-surface-v: var(--n-on-surface-v); --outline: var(--n-outline);
+}
+
+/* Glass: a blurred, brighter, more saturated copy of what's behind; a light edge (bright at the top left, fainter at the
+   bottom right, Liquid Glass's specular rim) and a faint inner glow. lens and blend also bend the backdrop at the edge
+   (skin.js's lens maps). */
+body.skin #platter, body.skin .round, body.skin .glass, body.skin #toast, body.skin.skin-lens #tabs {
+  background: var(--glass-fill);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat)) brightness(var(--glass-bright));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-sat)) brightness(var(--glass-bright));
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, var(--rim-c)), inset 0 1px 22px rgba(255, 255, 255, var(--glow)),
+    0 18px 48px rgba(0, 0, 0, var(--drop));
+}
+body.skin #platter::after, body.skin .round::after, body.skin .glass::after, body.skin.skin-lens #tabs::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  padding: 1.5px;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(135deg, rgba(255, 255, 255, var(--rim-a)) 0%, rgba(255, 255, 255, 0) 34%,
+    rgba(255, 255, 255, 0) 62%, rgba(255, 255, 255, var(--rim-b)) 100%);
+  -webkit-mask: linear-gradient(#000, #000) content-box, linear-gradient(#000, #000);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+body.skin-lens #platter, body.skin-blend #platter {
+  -webkit-backdrop-filter: url(#fmtv-lens-shelf) blur(var(--glass-blur)) saturate(var(--glass-sat)) brightness(var(--glass-bright));
+  backdrop-filter: url(#fmtv-lens-shelf) blur(var(--glass-blur)) saturate(var(--glass-sat)) brightness(var(--glass-bright));
+}
+body.skin-lens .round, body.skin-blend .round {
+  -webkit-backdrop-filter: url(#fmtv-lens-round) blur(var(--glass-blur)) saturate(var(--glass-sat)) brightness(var(--glass-bright));
+  backdrop-filter: url(#fmtv-lens-round) blur(var(--glass-blur)) saturate(var(--glass-sat)) brightness(var(--glass-bright));
+}
+.skin-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+/* Samsungs up to 2 GB keep #top on its own layer (home.css .flat): that would leave the round glass nothing to see. */
+body.skin.flat #top { will-change: auto; }
+
+/* MARK: - The three looks: their materials, shapes and type */
+
+body.skin-lens {
+  --rond: 30;
+  --glass-fill: rgba(255, 255, 255, 0.1); --glass-blur: 2.5px; --glass-sat: 1.9; --glass-bright: 1.07;
+  --rim-a: 0.9; --rim-b: 0.4; --rim-c: 0.16; --glow: 0.12; --drop: 0.12;
+  --veil: 0.3; --photo-blur: 5px;
+  --r-card: 30px; --r-tile: 28px; --r-tile-focus: 34px; --r-key: 30px; --r-panel: 40px;
+}
+body.skin-lens.night {
+  --glass-fill: rgba(255, 255, 255, 0.05); --glass-bright: 0.92;
+  --rim-a: 0.6; --rim-b: 0.26; --rim-c: 0.1; --glow: 0.06; --drop: 0.4;
+  --veil: 0.5;
+}
+body.skin-blend {
+  --rond: 100;
+  --glass-fill: rgba(var(--surface), 0.4); --glass-blur: 22px; --glass-sat: 1.6; --glass-bright: 1.04;
+  --rim-a: 0.75; --rim-b: 0.28; --rim-c: 0.2; --glow: 0.12; --drop: 0.12;
+  --veil: 0.5; --photo-blur: 26px;
+  --r-card: 40px; --r-tile: 30px; --r-tile-focus: 46px; --r-key: 36px; --r-panel: 44px;
+}
+body.skin-blend.night {
+  --glass-fill: rgba(var(--surface), 0.36); --glass-bright: 0.94;
+  --rim-a: 0.45; --rim-b: 0.18; --rim-c: 0.1; --glow: 0.05; --drop: 0.38;
+  --veil: 0.58;
+}
+body.skin-bloom {
+  --rond: 100;
+  --glass-fill: rgba(var(--surface-c), 0.58); --glass-blur: 30px; --glass-sat: 1.4; --glass-bright: 1.02;
+  --rim-a: 0.55; --rim-b: 0.15; --rim-c: 0.22; --glow: 0.08; --drop: 0.1;
+  --r-card: 48px; --r-tile: 34px; --r-tile-focus: 62px; --r-key: 40px; --r-panel: 48px;
+}
+body.skin-bloom.night {
+  --glass-fill: rgba(var(--surface-c), 0.55); --glass-bright: 0.96;
+  --rim-a: 0.3; --rim-b: 0.1; --rim-c: 0.08; --glow: 0.04; --drop: 0.36;
+}
+
+/* MARK: - Background */
+
+body.skin #sky canvas { display: none; }
+body.skin #sky { background: rgb(var(--surface)); }
+/* Without a photo: soft pools of the palette's container colors, so the glass has color to bend. */
+body.skin #sky .day {
+  background: radial-gradient(1100px 760px at 88% 8%, rgba(var(--d-tertiary-c), 0.95), rgba(var(--d-tertiary-c), 0) 70%),
+    radial-gradient(1300px 900px at 6% 96%, rgba(var(--d-primary-c), 1), rgba(var(--d-primary-c), 0) 70%),
+    radial-gradient(900px 700px at 60% 60%, rgba(var(--d-secondary-c), 0.9), rgba(var(--d-secondary-c), 0) 70%),
+    rgb(var(--d-surface));
+}
+body.skin #sky .night {
+  background: radial-gradient(1100px 760px at 88% 8%, rgba(var(--n-tertiary-c), 0.75), rgba(var(--n-tertiary-c), 0) 70%),
+    radial-gradient(1300px 900px at 6% 96%, rgba(var(--n-primary-c), 0.85), rgba(var(--n-primary-c), 0) 70%),
+    radial-gradient(900px 700px at 60% 60%, rgba(var(--n-secondary-c), 0.7), rgba(var(--n-secondary-c), 0) 70%),
+    rgb(var(--n-surface));
+}
+body.skin #sky .veil { background: rgba(var(--surface), var(--veil, 0.4)); -webkit-transition: background-color 0.8s; transition: background-color 0.8s; }
+body.skin.no-picks #sky .veil { background: rgba(var(--surface), 0); }
+
+.skin-photo {
+  position: absolute;
+  left: -3%;
+  top: -3%;
+  width: 106%;
+  height: 106%;
+  background-size: cover;
+  background-position: center 30%;
+  opacity: 0;
+  -webkit-filter: blur(var(--photo-blur, 20px)) saturate(1.15);
+  filter: blur(var(--photo-blur, 20px)) saturate(1.15);
+  -webkit-transition: opacity 0.9s var(--ease);
+  transition: opacity 0.9s var(--ease);
+}
+.skin-photo.on { opacity: 1; }
+body.skin-bloom .skin-photo { display: none; }
+
+/* Bloom: big Material shapes in the container colors, turning very slowly behind everything. */
+.skin-shapes { display: none; }
+body.skin-bloom .skin-shapes { display: block; position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; overflow: hidden; }
+.skin-shapes i {
+  position: absolute;
+  display: block;
+  -webkit-mask-size: contain;
+  -webkit-mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  will-change: transform;
+  -webkit-animation: skin-turn 140s linear infinite;
+  animation: skin-turn 140s linear infinite;
+}
+.skin-shapes .s1 { left: 1180px; top: -360px; width: 1060px; height: 1060px; -webkit-mask-image: var(--shape-cookie); background: rgb(var(--primary-c)); }
+.skin-shapes .s2 { left: -260px; top: 560px; width: 760px; height: 760px; -webkit-mask-image: var(--shape-clover); background: rgb(var(--tertiary-c)); -webkit-animation-direction: reverse; animation-direction: reverse; -webkit-animation-duration: 180s; animation-duration: 180s; }
+.skin-shapes .s3 { left: 760px; top: 600px; width: 420px; height: 420px; -webkit-mask-image: var(--shape-flower); background: rgb(var(--secondary-c)); -webkit-animation-duration: 100s; animation-duration: 100s; }
+body.skin-bloom.night .skin-shapes i { opacity: 0.85; }
+@-webkit-keyframes skin-turn { to { -webkit-transform: rotate(360deg); } }
+@keyframes skin-turn { to { transform: rotate(360deg); } }
+
+/* MARK: - Title, tabs, buttons, prices */
+
+body.skin #title {
+  font-size: var(--title-size, 76px);
+  font-weight: var(--title-weight, 650);
+  font-stretch: var(--title-wdth, 100%);
+  letter-spacing: -0.012em;
+  color: rgb(var(--title-color, var(--on-surface)));
+}
+body.skin-lens { --title-size: 72px; --title-weight: 560; }
+body.skin-blend { --title-size: 80px; --title-weight: 720; --title-wdth: 112%; }
+body.skin-bloom { --title-size: 92px; --title-weight: 820; --title-wdth: 122%; --title-color: var(--primary); }
+body.skin-bloom #title { top: 40px; }
+
+body.skin .tab {
+  font-weight: 560;
+  color: rgb(var(--on-surface-v));
+  -webkit-transition: -webkit-transform 0.32s var(--spring-fast), background-color 0.2s, color 0.2s, border-radius 0.32s var(--spring-fast), box-shadow 0.2s;
+  transition: transform 0.32s var(--spring-fast), background-color 0.2s, color 0.2s, border-radius 0.32s var(--spring-fast), box-shadow 0.2s;
+}
+body.skin .tab.on { color: rgb(var(--on-surface)); font-weight: 700; }
+
+/* Lens: the tabs on one glass capsule; the focused one is a bright drop of glass. */
+body.skin-lens #tabs { top: 152px; height: auto; padding: 6px; border-radius: 40px; }
+body.skin-lens .tab { height: 62px; line-height: 62px; border-radius: 31px; }
+body.skin-lens .tab.focus { background: rgba(255, 255, 255, 0.92); color: #15171C; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.18), inset 0 1px 0 #FFF; }
+
+/* Blend and Bloom: Material 3 Expressive's connected button group: tonal pills, inner corners tight, the chosen one
+   round all over and filled; focused, it springs up. */
+body.skin-blend #tabs, body.skin-bloom #tabs { left: 70px; }
+body.skin-blend .tab, body.skin-bloom .tab {
+  margin-right: 4px;
+  border-radius: 14px;
+  background: rgba(var(--secondary-c), 0.86);
+  color: rgb(var(--on-secondary-c));
+}
+body.skin-blend .tab:first-child, body.skin-bloom .tab:first-child { border-radius: 34px 14px 14px 34px; }
+body.skin-blend .tab:last-child, body.skin-bloom .tab:last-child { border-radius: 14px 34px 34px 14px; }
+body.skin-blend .tab.on, body.skin-bloom .tab.on { border-radius: 34px; background: rgb(var(--primary)); color: rgb(var(--on-primary)); }
+body.skin-blend .tab.focus, body.skin-bloom .tab.focus {
+  border-radius: 34px;
+  background: rgb(var(--tertiary-c));
+  color: rgb(var(--on-tertiary-c));
+  -webkit-transform: scale(1.08);
+  transform: scale(1.08);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.18);
+}
+body.skin-blend .tab.on.focus, body.skin-bloom .tab.on.focus { background: rgb(var(--primary)); color: rgb(var(--on-primary)); }
+body.skin-bloom .tab { height: 72px; line-height: 72px; padding: 0 30px; font-size: 31px; }
+body.skin-bloom #tabs { top: 160px; }
+
+/* Round buttons: Live TV, Inputs, Settings. */
+body.skin .round {
+  color: rgb(var(--on-surface));
+  isolation: isolate;
+  -webkit-transition: -webkit-transform 0.4s var(--spring), background-color 0.2s, color 0.2s, box-shadow 0.2s;
+  transition: transform 0.4s var(--spring), background-color 0.2s, color 0.2s, box-shadow 0.2s;
+}
+body.skin .round .tip { font-weight: 650; color: rgb(var(--on-surface)); }
+body.skin-lens .round.focus { background: rgba(255, 255, 255, 0.94); color: #15171C; -webkit-transform: scale(1.14); transform: scale(1.14); }
+body.skin-blend .round.focus { background: rgb(var(--primary)); color: rgb(var(--on-primary)); -webkit-transform: scale(1.14); transform: scale(1.14); }
+
+/* Bloom: each button a Material 3 Expressive shape in a container color; focused, it turns and fills with the
+   primary color while its symbol stays upright. */
+body.skin-bloom .round { background: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+body.skin-bloom .round::after { display: none; }
+body.skin-bloom .round::before {
+  content: '';
+  position: absolute;
+  left: -7px;
+  top: -7px;
+  right: -7px;
+  bottom: -7px;
+  z-index: -1;
+  background: rgb(var(--secondary-c));
+  -webkit-mask-size: contain;
+  -webkit-mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  -webkit-mask-image: var(--shape-cookie9);
+  -webkit-transition: -webkit-transform 0.6s var(--spring), background-color 0.25s;
+  transition: transform 0.6s var(--spring), background-color 0.25s;
+}
+body.skin-bloom .round:nth-child(2)::before { -webkit-mask-image: var(--shape-clover); }
+body.skin-bloom .round:nth-child(3)::before { -webkit-mask-image: var(--shape-sunny); }
+body.skin-bloom .round { color: rgb(var(--on-secondary-c)); }
+body.skin-bloom .round.focus { color: rgb(var(--on-primary)); -webkit-transform: scale(1.16); transform: scale(1.16); }
+body.skin-bloom .round.focus::before { background: rgb(var(--primary)); -webkit-transform: rotate(50deg); transform: rotate(50deg); }
+
+/* Prices: quiet figures (lens), tonal chips (blend, bloom). */
+body.skin #quotes { color: rgb(var(--on-surface-v)); font-weight: 560; }
+body.skin #quotes svg { fill: rgb(var(--on-surface-v)); }
+body.skin-blend #quotes, body.skin-bloom #quotes { top: 170px; height: 44px; line-height: 44px; }
+body.skin-blend #quotes .q, body.skin-bloom #quotes .q {
+  margin-left: 12px;
+  padding: 0 18px;
+  border-radius: 22px;
+  background: rgba(var(--surface-hi), 0.8);
+  color: rgb(var(--on-surface));
+}
+body.skin #smallclock { color: rgb(var(--on-surface)); font-weight: 600; }
+
+/* MARK: - Picks */
+
+body.skin .card .img { border-radius: var(--r-card); background-color: rgb(var(--surface-hi)); }
+body.skin .card .img::after { border-radius: var(--r-card); }
+body.skin .card {
+  -webkit-transition: -webkit-transform 0.42s var(--spring);
+  transition: transform 0.42s var(--spring);
+}
+body.skin .card .name { font-size: 33px; font-weight: 680; font-stretch: 104%; letter-spacing: -0.005em; color: rgb(var(--on-surface)); }
+body.skin .card .meta { font-size: 25px; font-weight: 520; color: rgb(var(--on-surface-v)); }
+body.skin-lens .card .name, body.skin-lens .card .meta { text-shadow: 0 1px 14px rgba(var(--surface), 0.9); }
+body.skin-lens .card.focus .img { box-shadow: 0 26px 60px rgba(0, 0, 0, 0.34); }
+/* Blend and Bloom: a primary-colored focus ring, with a gap of the surface, as Material draws focus. */
+body.skin-blend .card.focus .img, body.skin-bloom .card.focus .img {
+  box-shadow: 0 0 0 5px rgb(var(--surface)), 0 0 0 10px rgb(var(--primary)), 0 26px 56px rgba(0, 0, 0, 0.3);
+}
+body.skin-blend .card .img::after, body.skin-bloom .card .img::after { display: none; }
+body.skin-bloom .card:not(.wide) .img { border-radius: 36px; }
+body.skin-bloom .card .name { font-size: 35px; font-weight: 780; font-stretch: 112%; }
+
+/* The clock, without picks. */
+body.skin #clock { color: rgb(var(--on-surface)); font-weight: var(--clock-weight, 300); font-stretch: var(--clock-wdth, 100%); font-size: var(--clock-size, 200px); letter-spacing: -0.02em; }
+body.skin #clock .date { color: rgb(var(--on-surface-v)); font-weight: 560; font-stretch: 100%; letter-spacing: 0; }
+body.skin-lens { --clock-weight: 240; --clock-size: 210px; }
+body.skin-blend { --clock-weight: 430; --clock-size: 220px; --clock-wdth: 114%; }
+body.skin-blend #clock .date { color: rgb(var(--primary)); }
+body.skin-bloom { --clock-weight: 760; --clock-size: 250px; --clock-wdth: 124%; }
+body.skin-bloom #clock { top: 262px; color: rgb(var(--primary)); }
+body.skin-bloom #clock .date { font-weight: 700; font-stretch: 112%; font-size: 44px; color: rgb(var(--on-surface)); }
+
+/* MARK: - Shelf */
+
+body.skin-lens #platter { border-radius: 200px; }
+body.skin-blend #platter { border-radius: 64px; }
+body.skin-bloom #platter { border-radius: 56px; }
+body.skin .tile {
+  border-radius: var(--r-tile);
+  -webkit-transition: -webkit-transform 0.45s var(--spring), border-radius 0.45s var(--spring), box-shadow 0.25s, opacity 0.3s;
+  transition: transform 0.45s var(--spring), border-radius 0.45s var(--spring), box-shadow 0.25s, opacity 0.3s;
+}
+body.skin .tile .word { font-weight: 760; font-stretch: 108%; }
+body.skin .tile.focus { border-radius: var(--r-tile-focus); }
+body.skin-lens .tile.focus { box-shadow: 0 20px 44px rgba(0, 0, 0, 0.32), inset 0 0 0 2px rgba(255, 255, 255, 0.7); }
+body.skin-blend .tile.focus { box-shadow: 0 0 0 4px rgb(var(--surface)), 0 0 0 8px rgb(var(--primary)), 0 20px 44px rgba(0, 0, 0, 0.3); }
+body.skin-bloom .tile.focus { -webkit-transform: scale(1.22); transform: scale(1.22); box-shadow: 0 0 0 4px rgb(var(--surface)), 0 0 0 8px rgb(var(--primary)), 0 22px 46px rgba(0, 0, 0, 0.3); }
+body.skin .more { color: rgb(var(--on-surface-v)); }
+
+/* MARK: - Drawer */
+
+body.skin .row-title { color: rgb(var(--on-surface-v)); font-weight: 650; }
+body.skin .key {
+  border-radius: var(--r-key);
+  color: rgb(var(--on-surface));
+  -webkit-transition: -webkit-transform 0.4s var(--spring), background-color 0.2s, color 0.2s, border-radius 0.4s var(--spring), box-shadow 0.2s;
+  transition: transform 0.4s var(--spring), background-color 0.2s, color 0.2s, border-radius 0.4s var(--spring), box-shadow 0.2s;
+}
+body.skin .key .label { font-weight: 600; }
+body.skin .key.off { color: rgb(var(--outline)); }
+body.skin-lens .key.focus { background: rgba(255, 255, 255, 0.94); color: #15171C; }
+body.skin-blend .key.focus, body.skin-bloom .key.focus { background: rgb(var(--primary)); color: rgb(var(--on-primary)); }
+body.skin-bloom .key.focus { border-radius: 63px; }
+body.skin .panel { border-radius: var(--r-panel); color: rgb(var(--on-surface)); }
+body.skin .panel .head { color: rgb(var(--on-surface-v)); font-weight: 650; }
+body.skin .panel .side,
+body.skin #weather .range, body.skin #weather .extra, body.skin #weather .hour .t, body.skin #weather .hour .low, body.skin #weather .sun { color: rgb(var(--on-surface-v)); }
+body.skin #weather .split { background: rgba(var(--on-surface), 0.12); }
+body.skin #weather .now .temp { font-weight: var(--temp-weight, 300); font-stretch: var(--temp-wdth, 100%); }
+body.skin-bloom { --temp-weight: 700; --temp-wdth: 118%; }
+body.skin-bloom #weather .now .temp { color: rgb(var(--primary)); }
+body.skin #prices .coin svg { fill: rgb(var(--on-surface-v)); }
+
+/* MARK: - Toast */
+
+body.skin #toast { color: rgb(var(--on-surface)); border-radius: 36px; }

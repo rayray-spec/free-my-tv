@@ -626,6 +626,8 @@
   function backdrop(url) {
     if (url === bgUrl) return;
     bgUrl = url;
+    // For web/skin.js: the skins draw the same photo their own way and take their colors from it.
+    try { window.dispatchEvent(new CustomEvent('fmtv-backdrop', {detail: url || ''})); } catch (e) {}
     var next = bgFront === 'bgA' ? 'bgB' : 'bgA';
     if (!url) {
       bgImg = null;
