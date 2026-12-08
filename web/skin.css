@@ -333,16 +333,21 @@ body.skin-blend .tile.focus { box-shadow: 0 0 0 4px rgb(var(--surface)), 0 0 0 8
 body.skin-bloom .tile.focus { box-shadow: 0 0 0 4px rgb(var(--surface)), 0 0 0 8px rgb(var(--primary)), 0 22px 46px rgba(0, 0, 0, 0.3); }
 body.skin .more { color: rgb(var(--on-surface-v)); }
 
-/* MARK: - Focus pops: the top buttons and the shelf's apps */
+/* MARK: - Focus pops: the top buttons, the shelf's apps and the drawer's keys */
 
 /* All at one small size at rest; the focused one grows and rises above the others, with a deeper shadow under it,
-   so the choice reads from across the room. With the focus elsewhere (the picks, the drawer), the row is all small.
+   so the choice reads from across the room. With the focus in another row, that row is all small.
    Only transform moves, on a spring that overshoots a little, as Material 3 Expressive's do. */
 body.skin .round { -webkit-transform: scale(0.9); transform: scale(0.9); }
 body.skin .round.focus { -webkit-transform: translateY(-8px) scale(1.3); transform: translateY(-8px) scale(1.3); z-index: 2; }
 body.skin-lens .round.focus, body.skin-blend .round.focus { box-shadow: 0 18px 34px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.6); }
 body.skin .tile { -webkit-transform: scale(0.9); transform: scale(0.9); }
 body.skin .tile.focus { -webkit-transform: translateY(-26px) scale(1.24); transform: translateY(-26px) scale(1.24); z-index: 2; }
+/* The keys sit 18px apart, so they grow less than the tiles to keep a gap to their neighbours; the row titles above
+   them move up 12px to stay clear of a focused key's top edge. */
+body.skin .key { -webkit-transform: scale(0.9); transform: scale(0.9); }
+body.skin .key.focus { -webkit-transform: translateY(-6px) scale(1.2); transform: translateY(-6px) scale(1.2); z-index: 2; box-shadow: 0 18px 36px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.5); }
+body.skin .row-title { top: 482px; }
 
 /* MARK: - Drawer */
 
