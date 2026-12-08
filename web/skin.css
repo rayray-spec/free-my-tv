@@ -348,6 +348,16 @@ body.skin .tile.focus { -webkit-transform: translateY(-26px) scale(1.24); transf
 body.skin .key { -webkit-transform: scale(0.9); transform: scale(0.9); }
 body.skin .key.focus { -webkit-transform: translateY(-6px) scale(1.2); transform: translateY(-6px) scale(1.2); z-index: 2; box-shadow: 0 18px 36px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.5); }
 body.skin .row-title { top: 482px; }
+/* With the focus in a row (home.js marks it lit), the others there go smaller still: the choice stands out more. */
+body.skin #tiles.lit .tile { -webkit-transform: scale(0.8); transform: scale(0.8); }
+body.skin #tiles.lit .tile.focus { -webkit-transform: translateY(-26px) scale(1.24); transform: translateY(-26px) scale(1.24); }
+body.skin #buttons.lit .round { -webkit-transform: scale(0.8); transform: scale(0.8); }
+body.skin #buttons.lit .round.focus { -webkit-transform: translateY(-8px) scale(1.3); transform: translateY(-8px) scale(1.3); }
+body.skin #drawer.lit .key { -webkit-transform: scale(0.82); transform: scale(0.82); }
+body.skin #drawer.lit .key.focus { -webkit-transform: translateY(-6px) scale(1.2); transform: translateY(-6px) scale(1.2); }
+/* The shelf's tiles and the drawer's keys are rounded rectangles in every look, focused too (never a pill): one
+   corner for both, which the focused one's scale makes a little rounder. Above each skin's own radii. */
+html body.skin { --r-tile: 22px; --r-tile-focus: 22px; }
 
 /* MARK: - Drawer */
 
@@ -362,7 +372,6 @@ body.skin .key .label { font-weight: 600; }
 body.skin .key.off { color: rgb(var(--outline)); }
 body.skin-lens .key.focus { background: rgba(255, 255, 255, 0.94); color: #15171C; }
 body.skin-blend .key.focus, body.skin-bloom .key.focus { background: rgb(var(--primary)); color: rgb(var(--on-primary)); }
-body.skin-bloom .key.focus { border-radius: 63px; }
 body.skin .panel { border-radius: var(--r-panel); color: rgb(var(--on-surface)); }
 body.skin .panel .head { color: rgb(var(--on-surface-v)); font-weight: 650; }
 body.skin .panel .side,
@@ -423,3 +432,42 @@ body.skin-lens .tile.input.focus { background: rgba(255, 255, 255, 0.94); color:
 body.skin-blend .tile.input.focus, body.skin-bloom .tile.input.focus { background: rgb(var(--primary)); color: rgb(var(--on-primary)); }
 body.skin #indexes .coin .flag { color: rgb(var(--on-surface-v)); background: rgba(var(--on-surface), 0.08); }
 body.skin #indexes .empty { color: rgb(var(--on-surface-v)); }
+
+/* The HDMI Inputs button's list (inputs_on_shelf): every input under the top-right buttons, each with what the TV
+   detects; the shelf shows only Live TV and the detected ones. */
+#inputpop {
+  position: absolute; left: 1460px; top: 136px; width: 380px; border-radius: 32px; z-index: 5; color: #1D1D1F;
+  opacity: 0; visibility: hidden; -webkit-transform: translateY(-12px) scale(0.96); transform: translateY(-12px) scale(0.96);
+  -webkit-transform-origin: 85% 0; transform-origin: 85% 0;
+  -webkit-transition: opacity 0.18s, -webkit-transform 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.2), visibility 0s 0.3s;
+  transition: opacity 0.18s, transform 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.2), visibility 0s 0.3s;
+}
+#inputpop.open {
+  opacity: 1; visibility: visible; -webkit-transform: none; transform: none;
+  -webkit-transition: opacity 0.18s, -webkit-transform 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.2), visibility 0s;
+  transition: opacity 0.18s, transform 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.2), visibility 0s;
+}
+.night #inputpop { color: #F5F5F7; }
+#inputpop .head { position: absolute; left: 30px; top: 24px; font-size: 23px; font-weight: 600; color: #6E6E73; }
+#inputpop .irow { position: absolute; left: 12px; right: 12px; height: 72px; border-radius: 20px; }
+#inputpop .irow .sym { position: absolute; left: 20px; top: 21px; width: 30px; height: 30px; }
+#inputpop .irow .n { position: absolute; left: 68px; top: 9px; font-size: 27px; font-weight: 600; white-space: nowrap; }
+#inputpop .irow .s { position: absolute; left: 68px; top: 43px; font-size: 18px; font-weight: 500; color: #6E6E73; white-space: nowrap; }
+#inputpop .irow.single .n { top: 18px; }
+#inputpop .irow.off { color: #8E8E93; }
+#inputpop .irow.focus { background: #1D1D1F; color: #FFF; }
+#inputpop .irow.focus .s { color: inherit; opacity: 0.75; }
+.night #inputpop .head, .night #inputpop .irow .s { color: rgba(255, 255, 255, 0.6); }
+.night #inputpop .irow.off { color: rgba(255, 255, 255, 0.45); }
+.night #inputpop .irow.focus { background: #F5F5F7; color: #1C1C1E; }
+body.skin #inputpop { border-radius: var(--r-panel); color: rgb(var(--on-surface)); }
+body.skin #inputpop .head, body.skin #inputpop .irow .s { color: rgb(var(--on-surface-v)); }
+body.skin #inputpop .irow.off { color: rgb(var(--outline)); }
+body.skin #inputpop .irow {
+  -webkit-transition: background-color 0.2s, color 0.2s, -webkit-transform 0.35s var(--spring);
+  transition: background-color 0.2s, color 0.2s, transform 0.35s var(--spring);
+}
+body.skin #inputpop .irow.focus { -webkit-transform: scale(1.04); transform: scale(1.04); }
+body.skin-lens #inputpop .irow.focus { background: rgba(255, 255, 255, 0.94); color: #15171C; }
+body.skin-blend #inputpop .irow.focus, body.skin-bloom #inputpop .irow.focus { background: rgb(var(--primary)); color: rgb(var(--on-primary)); }
+body.skin #inputpop .irow.focus .s { color: inherit; opacity: 0.8; }

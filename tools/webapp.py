@@ -16,7 +16,7 @@ import translate  # noqa: E402  (the catalogues and the keys the web app uses)
 GENERIC = {'tmdbKey': '', 'tmdbRegion': '', 'latitude': '', 'longitude': '', 'city': '', 'language': 'auto',
            'currency': '', 'temperature': 'auto', 'theme': 'auto', 'showCrypto': True, 'hideAnimation': False, 'kidsPicks': False, 'hideApps': [],
            'shelfApps': [], 'drawerFirst': False, 'smartHub': False, 'openPicksIn': 'apps', 'clockFormat': 'auto', 'skin': 'off',
-           'inputsOnShelf': False, 'weatherCard': 'full', 'stockIndexes': []}
+           'inputsOnShelf': False, 'shelfInputs': ['all'], 'weatherCard': 'full', 'stockIndexes': []}
 
 
 def config_from_args(args):
@@ -80,7 +80,8 @@ def read_config(path):
         # Samsung: a Smart Hub button in the drawer, for TVs where Free My TV was made the Home app and the Home key
         # therefore no longer opens Smart Hub.
         'smartHub': values.get('samsung_hub_shortcut', 'false').lower() == 'true',
-        'openPicksIn': 'nuvio' if values.get('open_picks_in', '').strip().lower() == 'nuvio' else 'apps',
+        # nuvio (LG) or stremio (LG and Samsung: every pick opens Stremio, on the title's page where it takes the link).
+        'openPicksIn': open_picks_in(values.get('open_picks_in', '')),
         # 24 or 12 forces the clock; auto follows the language's catalogue.
         'clockFormat': values.get('clock_format', '').strip() if values.get('clock_format', '').strip() in ('24', '12') else 'auto',
         # Optional: the person's RPDB key (ratingposterdb.com): the picks' posters with their IMDb, Metacritic and Rotten Tomatoes scores.
@@ -92,11 +93,30 @@ def read_config(path):
         'skin': skin(values.get('skin', 'off')),
         # Live TV and the HDMI ports on the shelf after the apps, instead of in the drawer.
         'inputsOnShelf': values.get('inputs_on_shelf', 'false').lower() == 'true',
+        # Which inputs go on the shelf: all, hdmi, connected, or keys (live, hdmi1...hdmi4).
+        'shelfInputs': shelf_inputs(values.get('shelf_inputs', 'all')),
         # mini: the drawer's weather as a small card (now and today's range), without the hours and sunrise.
         'weatherCard': 'mini' if values.get('weather_card', '').strip().lower() == 'mini' else 'full',
         # A card of stock indexes beside crypto's in the drawer (CNBC's quote feed), in this order.
         'stockIndexes': stock_indexes(values.get('stock_indexes', '')),
     }
+
+
+def open_picks_in(value):
+    v = (value or '').strip().lower()
+    return v if v in ('nuvio', 'stremio') else 'apps'
+
+
+SHELF_INPUTS = ('live', 'hdmi1', 'hdmi2', 'hdmi3', 'hdmi4')
+
+
+def shelf_inputs(value):
+    """Any of all, hdmi, connected and single inputs: live,connected is Live TV and the ports with a device on."""
+    keys = [s.strip().lower() for s in (value or 'all').split(',') if s.strip()] or ['all']
+    for k in keys:
+        if k not in SHELF_INPUTS + ('all', 'hdmi', 'connected'):
+            sys.exit('config.properties: shelf_inputs takes all, hdmi, connected, %s (got "%s")' % (', '.join(SHELF_INPUTS), k))
+    return keys
 
 
 STOCK_INDEXES = ('sp500', 'nasdaq', 'dow', 'russell', 'tsx', 'ftse', 'dax', 'nikkei')   # web/data.js INDEXES

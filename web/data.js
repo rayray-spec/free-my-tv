@@ -135,7 +135,7 @@ var Prefs = (function () {
       if (off) list.push(key);
       this.set('servicesOff', list);
     },
-    openPicks: function () { return pick('openPicks', CONFIG.openPicksIn === 'nuvio' ? 'nuvio' : 'apps'); },
+    openPicks: function () { return pick('openPicks', CONFIG.openPicksIn === 'nuvio' || CONFIG.openPicksIn === 'stremio' ? CONFIG.openPicksIn : 'apps'); },
     /** The input the first top button opens, picked on the TV (Home Settings > Live TV button): 'live' (Live TV),
      * 'hdmi1'..'hdmi4' or, on Samsung, 'tvplus' (Samsung TV Plus). */
     boxInput: function () {
@@ -555,12 +555,26 @@ var Data = (function () {
   var installed = [];   // the TV's apps, from TV.apps()
 
   /** A service whose app is on the TV and that the person hasn't switched off in Home Settings (Picks from). */
-  function usable(key) { return !!appFor(key) && !Prefs.serviceOff(key); }
+  function usable(key) { return (!!appFor(key) || viaStremio()) && !Prefs.serviceOff(key); }
+
+  /**
+   * Open picks in Stremio (open_picks_in=stremio, or Home Settings) with Stremio on the TV: every pick opens there,
+   * whichever service has it, so every service's picks come, and Home Settings lists them all to switch off.
+   */
+  function viaStremio() {
+    if (Prefs.openPicks() !== 'stremio') return false;
+    for (var i = 0; i < installed.length; i++) if (/stremio/i.test(installed[i].id) || /stremio/i.test(installed[i].title)) return true;
+    return false;
+  }
 
   /** The streaming services whose app is on this TV, as {key, name}, for Home Settings. */
   function services() {
-    var out = [];
-    for (var s = 0; s < SERVICES.length; s++) if (appFor(SERVICES[s][1])) out.push({key: SERVICES[s][1], name: SERVICES[s][4]});
+    var out = [], all = viaStremio(), seen = {};
+    for (var s = 0; s < SERVICES.length; s++) {
+      if (seen[SERVICES[s][1]] || !(all || appFor(SERVICES[s][1]))) continue;
+      seen[SERVICES[s][1]] = true;
+      out.push({key: SERVICES[s][1], name: SERVICES[s][4]});
+    }
     return out;
   }
 
@@ -659,6 +673,32 @@ var Data = (function () {
     var bearer = key.indexOf('eyJ') === 0;   // read access token (v4) or API key (v3)
     var url = API + path + (bearer ? '' : (path.indexOf('?') >= 0 ? '&' : '?') + 'api_key=' + encodeURIComponent(key));
     get(url, bearer ? {Authorization: 'Bearer ' + key, Accept: 'application/json'} : {Accept: 'application/json'}, done);
+  }
+
+  /**
+   * A pick's IMDb id, for Stremio's links: TVmaze's picks bring theirs; a TMDB pick's is asked once (external_ids) and
+   * kept. '' without one, or after 3 s (Stremio then opens on a search for the title).
+   */
+  function imdbFor(p, done) {
+    if (!p) { done(''); return; }
+    if (p.imdb) { done(p.imdb); return; }
+    if (p.source === 'tvmaze' || !KEY || !(p.id > 0)) { done(''); return; }
+    var kept = stored('imdb') || {}, k = p.kind + ':' + p.id;
+    if (typeof kept[k] === 'string') { done(kept[k]); return; }
+    var answered = false;
+    function answer(v) { if (!answered) { answered = true; done(v); } }
+    setTimeout(function () { answer(''); }, 3000);
+    tmdb('/' + (p.kind === 'tv' ? 'tv' : 'movie') + '/' + p.id + '/external_ids', function (err, r) {
+      var id = !err && r && /^tt\d+$/.test(r.imdb_id || '') ? r.imdb_id : '';
+      if (!err) {
+        kept = stored('imdb') || {};
+        kept[k] = id;
+        var ids = Object.keys(kept);   // the oldest go past 300
+        for (var d = 0; d < ids.length - 300; d++) delete kept[ids[d]];
+        store('imdb', kept);
+      }
+      answer(id);
+    });
   }
 
   // MARK: - Watchmode: the title's own page in its app (watchmode_key), as on Android (Recs.findLink)
@@ -1151,7 +1191,9 @@ var Data = (function () {
             if (I18N.lang === 'en' && c.sh.genres && c.sh.genres.length) meta.push(String(c.sh.genres[0]));
             meta.push(I18N.name(c.sv[4]));
             // source: not a TMDB title, so no TMDB-id links (Nuvio, Watchmode): it opens its streaming app
+            // imdb: Stremio's links take it (open_picks_in=stremio); TVmaze has it for most shows.
             out.push({id: 'maze' + c.sh.id, source: 'tvmaze', kind: 'tv', title: String(c.sh.name), backdrop: back,
+              imdb: c.sh.externals && /^tt\d+$/.test(c.sh.externals.imdb || '') ? c.sh.externals.imdb : '',
               poster: mazeImage(c.sh.image && c.sh.image.medium), meta: meta.join(' · '), app: c.sv[1], service: c.sv[4],
               detailed: true});
           }
@@ -1241,6 +1283,7 @@ var Data = (function () {
     setApps: function (apps) { installed = apps; },
     appFor: appFor,
     titleLink: titleLink,
+    imdbFor: imdbFor,
     usable: usable,
     services: services,
     refresh: function () { refreshWeather(); refreshAir(); refreshPrices(); refreshIndexes(); refreshRecs(); },

@@ -290,7 +290,9 @@ var TV = (function () {
         // App ids named in shelf_apps stay even with show false, and are looked up when the list leaves them out:
         // Moonlight, installed in Developer Mode on a 2023 Q60C (Tizen 9), never reached the shelf though Smart Hub
         // lists it. Only whole ids, so a name in shelf_apps can't bring back the platform's hidden pieces.
-        var ids = ((window.CONFIG || {}).shelfApps || []).filter(function (w) { return w.indexOf('.') > 0; });
+        // An entry can name a choice, the first one the TV has: xvvl3S1TT1.TizenTubeStandalone|youtube.
+        var ids = [].concat.apply([], ((window.CONFIG || {}).shelfApps || []).map(function (w) { return w.split('|'); }))
+            .filter(function (w) { return w.indexOf('.') > 0; });
         for (var i = 0; i < list.length; i++) {
           var a = list[i];
           if (!a.id || a.id === self || SAMSUNG_HIDDEN.test(a.id) || (a.show === false && ids.indexOf(a.id) < 0)) continue;
@@ -402,6 +404,22 @@ var TV = (function () {
     try {
       var control = new window.tizen.ApplicationControl('http://samsung.com/appcontrol/operation/eden_resume', null, null, null,
           [new window.tizen.ApplicationControlData('PAYLOAD', [JSON.stringify({values: value})])]);
+      window.tizen.application.launchAppControl(control, id, function () { if (done) done(true); },
+          function () { samsungLaunch(id, done); });
+    } catch (e) {
+      samsungLaunch(id, done);
+    }
+  }
+
+  /**
+   * An app opened on a link of its own (open_picks_in=stremio: stremio:///detail/movie/tt...): Tizen's view operation,
+   * the link as its URI and as PAYLOAD, which apps read one way or the other. An app that reads neither opens at its
+   * home; one that refuses the request is opened plainly.
+   */
+  function samsungUri(id, uri, done) {
+    try {
+      var control = new window.tizen.ApplicationControl('http://tizen.org/appcontrol/operation/view', uri, null, null,
+          [new window.tizen.ApplicationControlData('PAYLOAD', [JSON.stringify({values: uri})])]);
       window.tizen.application.launchAppControl(control, id, function () { if (done) done(true); },
           function () { samsungLaunch(id, done); });
     } catch (e) {
@@ -911,7 +929,8 @@ var TV = (function () {
         if (id.indexOf('source:') === 0) samsungSource(id, done);
         else {
           var opened = function (ok) { if (ok) watchBack(id); if (done) done(ok); };
-          if (params && params.link) samsungDeepLink(id, params.service, params.link, opened);
+          if (params && params.uri) samsungUri(id, params.uri, opened);
+          else if (params && params.link) samsungDeepLink(id, params.service, params.link, opened);
           else samsungLaunch(id, opened);
         }
         return;
@@ -924,6 +943,8 @@ var TV = (function () {
       if (params && params.link !== undefined) {
         var target = titleTarget(params.service, params.link);
         params = target ? {contentTarget: target} : null;
+      } else if (params && params.uri) {
+        params = {contentTarget: params.uri};   // an app's own link (Stremio's), as LG hands links to apps
       }
       luna('luna://com.webos.applicationManager/launch', params ? {id: id, params: params} : {id: id}, function (res) {
         if (done) done(!!res);

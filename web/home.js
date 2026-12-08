@@ -405,10 +405,14 @@
         for (var j = 0; j < apps.length; j++) if (apps[j].id === chosen[i]) { out.push(apps[j]); break; }   // one tile per id
       }
     } else if (WANTED.length) {
+      // An entry with | is a choice: its first name the TV has (tizentube|youtube: TizenTube, else YouTube).
       for (var w = 0; w < WANTED.length; w++) {
-        for (var k = 0; k < apps.length; k++) {
-          var id = apps[k].id.toLowerCase(), title = apps[k].title.toLowerCase();
-          if ((id.indexOf(WANTED[w]) >= 0 || title.indexOf(WANTED[w]) >= 0) && out.indexOf(apps[k]) < 0) { out.push(apps[k]); break; }
+        var choice = WANTED[w].split('|'), got = false;
+        for (var c = 0; c < choice.length && !got; c++) {
+          for (var k = 0; k < apps.length; k++) {
+            var id = apps[k].id.toLowerCase(), title = apps[k].title.toLowerCase();
+            if ((id.indexOf(choice[c]) >= 0 || title.indexOf(choice[c]) >= 0) && out.indexOf(apps[k]) < 0) { out.push(apps[k]); got = true; break; }
+          }
         }
       }
       if (!out.length) out = apps.slice(0, FEW_APPS);
@@ -430,7 +434,14 @@
    */
   function shelfInputs() {
     if (!CONFIG.inputsOnShelf) return [];
-    return orderedInputs().map(function (x) { return {id: x.id, title: x.label || tr('Live TV'), input: x}; });
+    // shelf_inputs, any of: all (every input), hdmi (the ports), connected (the ports the TV detects a device on), and
+    // single inputs (live, hdmi1...): live,connected is Live TV and whatever is plugged in and on.
+    var want = CONFIG.shelfInputs && CONFIG.shelfInputs.length ? CONFIG.shelfInputs : ['all'];
+    return orderedInputs().filter(function (x) {
+      var port = x.key !== 'live';
+      return want.indexOf('all') >= 0 || want.indexOf(x.key) >= 0 || (port && want.indexOf('hdmi') >= 0) ||
+          (port && x.connected && want.indexOf('connected') >= 0);
+    }).map(function (x) { return {id: x.id, title: x.label || tr('Live TV'), input: x}; });
   }
 
   /** An input's tile on the shelf: its symbol and its name, on glass (no brand color), dim when nothing is plugged in. */
@@ -442,8 +453,8 @@
 
   // MARK: - Focus
 
-  var Z = {TOP: 'top', CARDS: 'cards', SHELF: 'shelf', DRAWER: 'drawer', APPS: 'apps', SETTINGS: 'settings', EDIT: 'edit', LANG: 'lang', CITY: 'city', KEY: 'key', ABOUT: 'about'};
-  var st = {zone: Z.SHELF, top: 0, tab: 0, card: 0, shelf: 0, drawer: 0, grid: 0, row: 0, edit: 0, lang: 0, city: 0, key: 0};
+  var Z = {TOP: 'top', CARDS: 'cards', SHELF: 'shelf', DRAWER: 'drawer', APPS: 'apps', SETTINGS: 'settings', EDIT: 'edit', LANG: 'lang', CITY: 'city', KEY: 'key', ABOUT: 'about', INPUTS: 'inputs'};
+  var st = {zone: Z.SHELF, top: 0, tab: 0, card: 0, shelf: 0, drawer: 0, grid: 0, row: 0, edit: 0, lang: 0, city: 0, key: 0, inp: 0};
   var cards = [];
 
   function sheetOpen() { return st.zone === Z.APPS || st.zone === Z.SETTINGS || st.zone === Z.EDIT || st.zone === Z.LANG || st.zone === Z.CITY || st.zone === Z.KEY || st.zone === Z.ABOUT; }
@@ -456,13 +467,24 @@
       setClass(list[i], 'focus', st.zone === Z.TOP && st.top === i);
     }
     list = $('buttons').children;
-    for (i = 0; i < list.length; i++) setClass(list[i], 'focus', st.zone === Z.TOP && st.top === 3 + i);
-    setClass($('quotes'), 'hide', st.zone === Z.TOP && st.top >= 3);
+    // The HDMI Inputs button stays lit while its list is open under it (inputs_on_shelf).
+    for (i = 0; i < list.length; i++) setClass(list[i], 'focus', (st.zone === Z.TOP && st.top === 3 + i) || (st.zone === Z.INPUTS && i === 1));
+    setClass($('quotes'), 'hide', (st.zone === Z.TOP && st.top >= 3) || st.zone === Z.INPUTS);
+    var pop = $('inputpop');
+    if (pop) {
+      setClass(pop, 'open', st.zone === Z.INPUTS);
+      list = pop.querySelectorAll('.irow');
+      for (i = 0; i < list.length; i++) setClass(list[i], 'focus', st.zone === Z.INPUTS && st.inp === i);
+    }
     layoutCards();
     list = $('cards').children;
     for (i = 0; i < list.length; i++) setClass(list[i], 'focus', st.zone === Z.CARDS && st.card === i);
     list = $('tiles').children;
     for (i = 0; i < list.length; i++) setClass(list[i], 'focus', st.zone === Z.SHELF && st.shelf === i);
+    // A row holding the focus is "lit" (web/skin.css): there its other tiles, buttons or keys get smaller still.
+    setClass($('tiles'), 'lit', st.zone === Z.SHELF);
+    setClass($('buttons'), 'lit', (st.zone === Z.TOP && st.top >= 3) || st.zone === Z.INPUTS);
+    setClass($('drawer'), 'lit', st.zone === Z.DRAWER);
     revealShelf();
     list = document.querySelectorAll('#drawer .key');
     for (i = 0; i < list.length; i++) setClass(list[i], 'focus', st.zone === Z.DRAWER && st.drawer === i);
@@ -972,6 +994,64 @@
     updateFocus();
   }
 
+  // MARK: - Inputs list (inputs_on_shelf: the HDMI Inputs button)
+
+  /**
+   * Every input, in a list under the top-right buttons. The shelf shows Live TV and the ports the TV detects a device on
+   * (shelf_inputs); this list has them all, each with what the TV detects, so a port it doesn't see can still be picked.
+   * ↑ from the first row or Back goes back to the button; ← and → to the buttons beside it.
+   */
+  var popInputs = [];
+
+  function renderInputPop() {
+    var pop = $('inputpop');
+    if (!pop) { pop = el('div', 'glass', $('top')); pop.id = 'inputpop'; }
+    pop.innerHTML = '';
+    var list = orderedInputs().slice();
+    for (var i = 0; i < inputs.length; i++) if (list.indexOf(inputs[i]) < 0) list.push(inputs[i]);   // hidden ones too
+    popInputs = list;
+    el('div', 'head', pop, tr('Inputs'));
+    for (var j = 0; j < list.length; j++) {
+      var x = list[j], row = el('div', 'irow' + (x.connected ? '' : ' off') + (x.key === 'live' ? ' single' : ''), pop);
+      row.style.top = (72 + 80 * j) + 'px';
+      sym(x.symbol || 'hdmi', row);
+      el('span', 'n', row, I18N.name(x.label || tr('Live TV')));
+      if (x.key !== 'live') el('span', 's', row, x.connected ? tr('Connected') : tr('Not detected'));
+      hover(row, Z.INPUTS, j);
+    }
+    pop.style.height = (72 + 80 * list.length + 14) + 'px';
+  }
+
+  function openInputs() {
+    renderInputPop();
+    st.zone = Z.INPUTS;
+    st.inp = 0;
+    for (var i = 0; i < popInputs.length; i++) if (popInputs[i].key !== 'live' && popInputs[i].connected) { st.inp = i; break; }
+    updateFocus();
+  }
+
+  function closeInputs(top) {
+    st.zone = Z.TOP;
+    st.top = top || 4;
+    updateFocus();
+  }
+
+  // inputs_on_shelf: a device switched on or off joins the shelf or leaves it (the TV's own detection) while the home
+  // screen is up, not only at the next return to it: the TV's sources are read again every 15 s while it's on screen.
+  function inputsKey(list) { return list.map(function (x) { return x.key + (x.connected ? '+' : '-'); }).join(','); }
+  if (CONFIG.inputsOnShelf) setInterval(function () {
+    if (resting() || saverOn || !apps.length) return;
+    TV.inputs(function (list) {
+      var changed = inputsKey(list) !== inputsKey(inputs);
+      inputs = list;
+      if (!changed) return;
+      pickShelf();
+      renderShelf();
+      if (st.zone === Z.INPUTS) renderInputPop();
+      updateFocus();
+    });
+  }, 15000);
+
   // MARK: - All Apps
 
   function renderApps() {
@@ -1098,10 +1178,12 @@
         })(sv[j].key, sv[j].name);
       }
     }
-    if (nuvio()) {
+    var openIn = ['apps'].concat(nuvio() ? ['nuvio'] : [], stremio() ? ['stremio'] : []);
+    if (openIn.length > 1) {
       var open = Prefs.openPicks();
-      rows.push({label: tr('Open picks in'), value: open === 'nuvio' ? 'Nuvio' : tr('Streaming apps'),
-        step: function (d) { cycle('openPicks', ['apps', 'nuvio'], open, d); }});
+      rows.push({label: tr('Open picks in'), value: open === 'nuvio' ? 'Nuvio' : open === 'stremio' ? 'Stremio' : tr('Streaming apps'),
+        // Stremio takes every service's picks: they come again with it, or without.
+        step: function (d) { cycle('openPicks', openIn, open, d); Data.refresh(); Data.settingsChanged(); }});
     }
     rows.push({label: tr('Live TV button'), value: boxLabel(),
       step: function (d) {
@@ -1719,8 +1801,23 @@
     return null;
   }
 
+  /** Stremio, when the TV has it: with Open picks in Stremio (open_picks_in=stremio), every pick opens there. */
+  function stremio() {
+    for (var i = 0; i < apps.length; i++) if (/stremio/i.test(apps[i].id) || /stremio/i.test(apps[i].title)) return apps[i];
+    return null;
+  }
+
+  /** Stremio's own link for a pick, as its desktop and phone apps take them: the title's page by IMDb id, else a search. */
+  function stremioLink(p, imdb) {
+    var type = p.kind === 'tv' ? 'series' : 'movie';
+    if (imdb) return 'stremio:///detail/' + type + '/' + imdb + (type === 'movie' ? '/' + imdb : '');
+    return 'stremio:///search?search=' + encodeURIComponent(p.title || '');
+  }
+
   function pickTarget(p) {
     if (!p) return null;
+    var inStremio = Prefs.openPicks() === 'stremio' ? stremio() : null;
+    if (inStremio) return {app: inStremio, stremio: true, params: null};
     // Nuvio's links take a TMDB id: TVmaze's picks (no TMDB key) open their streaming app.
     var via = Prefs.openPicks() === 'nuvio' && p.source !== 'tvmaze' ? nuvio() : null;
     var app = via || Data.appFor(p.app);
@@ -1735,6 +1832,17 @@
    */
   function openTarget(p, target) {
     if (!target) return;
+    if (target.stremio && p) {
+      // Stremio: its page for the title, once the IMDb id is known (TMDB's picks ask for it, up to 3 s).
+      var asked = 'stremio:' + p.kind + ':' + p.id;
+      if (lookingUp === asked) return;
+      lookingUp = asked;
+      Data.imdbFor(p, function (imdb) {
+        if (lookingUp !== asked) return;   // something else was opened meanwhile
+        launcher(target.app.id, target.app.title, {uri: stremioLink(p, imdb)})();
+      });
+      return;
+    }
     if (target.params || !p || !TV.takesTitle(p.app)) { launcher(target.app.id, target.app.title, target.params)(); return; }
     var mine = p.kind + ':' + p.id;
     if (lookingUp === mine) return;   // OK again while Watchmode answers (up to 4 s): one lookup, one launch
@@ -1803,17 +1911,6 @@
     return 0;
   }
 
-  /** inputs_on_shelf: where the HDMI Inputs button lands on the shelf, the first HDMI port there (else the first input). */
-  function shelfPort() {
-    var first = -1;
-    for (var i = 0; i < shelf.length; i++) {
-      if (!shelf[i].input) continue;
-      if (shelf[i].input.key !== 'live') return i;
-      if (first < 0) first = i;
-    }
-    return Math.max(0, first);
-  }
-
   /** The Live TV button's choice as this TV can open it: Samsung TV Plus kept from a TV that had it counts as Live TV
    *  here (the tip, the icon and the row's next step agree), and comes back with the app. */
   function boxKey() {
@@ -1841,7 +1938,7 @@
       case Z.TOP:
         if (st.top < 3) return;
         if (st.top === 3) { var box2 = boxTV(); if (box2) launcher(box2.id, boxLabel())(); }
-        else if (st.top === 4 && CONFIG.inputsOnShelf) { st.zone = Z.SHELF; st.shelf = shelfPort(); updateFocus(); }
+        else if (st.top === 4 && CONFIG.inputsOnShelf) openInputs();
         else if (st.top === 4) { st.zone = Z.SHELF; openDrawer(); st.drawer = firstPort(); updateFocus(); }
         else openSettings();
         return;
@@ -1875,6 +1972,11 @@
         return;
       case Z.ABOUT:
         closeAbout();
+        return;
+      case Z.INPUTS:
+        var x = popInputs[st.inp];
+        closeInputs();
+        if (x) launcher(x.id, x.label || tr('Live TV'))();
         return;
     }
   }
@@ -1950,6 +2052,11 @@
       case Z.KEY:
         if (dy) st.key = Math.max(0, Math.min(keyRows() - 1, st.key + dy));
         break;
+      case Z.INPUTS:
+        if (dx) { closeInputs(Math.max(3, Math.min(5, 4 + dx))); return; }
+        if (dy < 0 && st.inp === 0) { closeInputs(); return; }
+        st.inp = Math.max(0, Math.min(popInputs.length - 1, st.inp + dy));
+        break;
     }
     updateFocus();
   }
@@ -1967,6 +2074,7 @@
     if (st.zone === Z.CITY) { closeCities(false); return; }
     if (st.zone === Z.KEY) { if (keyAsking) askRemoveKey(false); else closeKey(); return; }
     if (st.zone === Z.ABOUT) { closeAbout(); return; }
+    if (st.zone === Z.INPUTS) { closeInputs(); return; }
     if (sheetOpen()) { closeSheets(); return; }
     if (st.zone === Z.DRAWER) { closeDrawer(); return; }
     if (st.zone !== Z.SHELF && shelf.length) { st.zone = Z.SHELF; updateFocus(); return; }
@@ -1992,6 +2100,7 @@
       else if (zone === Z.LANG) st.lang = index;
       else if (zone === Z.CITY) st.city = index;
       else if (zone === Z.KEY) st.key = index;
+      else if (zone === Z.INPUTS) st.inp = index;
       updateFocus();
     };
     node.onclick = function () { node.onmouseover(); activate(); };
