@@ -15,7 +15,8 @@ import translate  # noqa: E402  (the catalogues and the keys the web app uses)
 
 GENERIC = {'tmdbKey': '', 'tmdbRegion': '', 'latitude': '', 'longitude': '', 'city': '', 'language': 'auto',
            'currency': '', 'temperature': 'auto', 'theme': 'auto', 'showCrypto': True, 'hideAnimation': False, 'kidsPicks': False, 'hideApps': [],
-           'shelfApps': [], 'drawerFirst': False, 'smartHub': False, 'openPicksIn': 'apps', 'clockFormat': 'auto', 'skin': 'off'}
+           'shelfApps': [], 'drawerFirst': False, 'smartHub': False, 'openPicksIn': 'apps', 'clockFormat': 'auto', 'skin': 'off',
+           'inputsOnShelf': False, 'weatherCard': 'full', 'stockIndexes': []}
 
 
 def config_from_args(args):
@@ -89,7 +90,24 @@ def read_config(path):
         # The look (web/skin.css, web/skin.js): off is the original; lens, blend and bloom mix Liquid Glass with
         # Material 3 Expressive, from mostly glass to mostly Material. Needs backdrop-filter (Tizen 5+, webOS 5+).
         'skin': skin(values.get('skin', 'off')),
+        # Live TV and the HDMI ports on the shelf after the apps, instead of in the drawer.
+        'inputsOnShelf': values.get('inputs_on_shelf', 'false').lower() == 'true',
+        # mini: the drawer's weather as a small card (now and today's range), without the hours and sunrise.
+        'weatherCard': 'mini' if values.get('weather_card', '').strip().lower() == 'mini' else 'full',
+        # A card of stock indexes beside crypto's in the drawer (CNBC's quote feed), in this order.
+        'stockIndexes': stock_indexes(values.get('stock_indexes', '')),
     }
+
+
+STOCK_INDEXES = ('sp500', 'nasdaq', 'dow', 'russell', 'tsx', 'ftse', 'dax', 'nikkei')   # web/data.js INDEXES
+
+
+def stock_indexes(value):
+    keys = [s.strip().lower() for s in (value or '').split(',') if s.strip()]
+    for k in keys:
+        if k not in STOCK_INDEXES:
+            sys.exit('config.properties: stock_indexes takes %s (got "%s")' % (', '.join(STOCK_INDEXES), k))
+    return keys[:4]   # the card has room for four
 
 
 SKINS = ('off', 'lens', 'blend', 'bloom')

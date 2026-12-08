@@ -474,6 +474,59 @@ var Data = (function () {
     })(0);
   }
 
+  // MARK: - Stock indexes (stock_indexes; CNBC's quote feed, every 5 min)
+
+  /**
+   * stock_indexes in config.properties, by key: [CNBC's symbol, the name on the card, the country]. CNBC's feed needs no
+   * key, answers all of them in one request and allows cross-origin reads (Yahoo's doesn't, so a browser can't use it).
+   * It is the feed cnbc.com's own pages read, not a published API: if it changes, the card keeps the last values it had.
+   */
+  var INDEXES = {
+    sp500: ['.SPX', 'S&P 500', 'US'], nasdaq: ['.IXIC', 'Nasdaq', 'US'], dow: ['.DJI', 'Dow Jones', 'US'],
+    russell: ['.RUT', 'Russell 2000', 'US'], tsx: ['.GSPTSE', 'TSX', 'CA'], ftse: ['.FTSE', 'FTSE 100', 'UK'],
+    dax: ['.GDAXI', 'DAX', 'DE'], nikkei: ['.N225', 'Nikkei 225', 'JP']
+  };
+  var indexKeys = (CONFIG.stockIndexes || []).filter(function (k) { return INDEXES.hasOwnProperty(k); });
+  var indexes = [], indexesAt = 0, fetchingIndexes = false;
+
+  /** "7,222.54" and "-1.02%" as numbers. */
+  function quoteNumber(s) { return parseFloat(String(s).replace(/[^0-9.\-]/g, '')); }
+
+  function parseIndexes(body) {
+    var list = body && body.FormattedQuoteResult && body.FormattedQuoteResult.FormattedQuote, out = [];
+    for (var i = 0; i < indexKeys.length; i++) {
+      var want = INDEXES[indexKeys[i]];
+      for (var j = 0; list && j < list.length; j++) {
+        if (list[j].symbol !== want[0]) continue;
+        var last = quoteNumber(list[j].last);
+        if (!isNaN(last)) out.push({key: indexKeys[i], name: want[1], country: want[2], last: last, change: quoteNumber(list[j].change_pct)});
+        break;
+      }
+    }
+    if (out.length) indexes = out;
+    return out.length;
+  }
+
+  (function () {
+    var s = stored('indexes');
+    if (s && parseIndexes(s.body)) indexesAt = s.at;
+  })();
+
+  function refreshIndexes() {
+    var now = Date.now();
+    if (!indexKeys.length || fetchingIndexes || (now - indexesAt < 5 * 60000 && now >= indexesAt)) return;
+    fetchingIndexes = true;
+    var symbols = indexKeys.map(function (k) { return encodeURIComponent(INDEXES[k][0]); }).join('%7C');
+    get('https://quote.cnbc.com/quote-html-webservice/restQuote/symbolType/symbol?symbols=' + symbols +
+        '&requestMethod=itv&noform=1&partnerId=2&fund=1&exthrs=1&output=json', {}, function (err, body) {
+      fetchingIndexes = false;
+      if (err || !parseIndexes(body)) return;
+      indexesAt = Date.now();
+      store('indexes', {body: body, at: indexesAt});
+      changed();
+    });
+  }
+
   // MARK: - Picks (TMDB)
 
   var KEY = Prefs.tmdbKey();
@@ -1190,7 +1243,7 @@ var Data = (function () {
     titleLink: titleLink,
     usable: usable,
     services: services,
-    refresh: function () { refreshWeather(); refreshAir(); refreshPrices(); refreshRecs(); },
+    refresh: function () { refreshWeather(); refreshAir(); refreshPrices(); refreshIndexes(); refreshRecs(); },
     /** Signed in or out of Trakt (or a code to show): the picks come again with it, or without. */
     traktChanged: function () { refreshRecs(); changed(); },
     settingsChanged: function () { pricesAt = 0; refreshPrices(); changed(); },
@@ -1206,6 +1259,12 @@ var Data = (function () {
     get pricesAt() { return pricesAt; },
     activeCoins: activeCoins,
     dollarRow: dollarRow,
+    /** stock_indexes: the indexes asked for, in that order, once CNBC has answered (or from the last answer kept). */
+    get indexes() { return indexes; },
+    get indexesAt() { return indexesAt; },
+    indexesOn: function () { return indexKeys.length > 0; },
+    /** An index's level: 7,222.54. */
+    points: function (v) { return isNaN(v) ? '—' : fmt(v, 2); },
     hasKey: function () { return !!KEY; },
     /** kids_picks: only titles TMDB rates for children, so no TVmaze picks (they have no rating). */
     kidsPicks: KIDS,

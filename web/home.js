@@ -119,6 +119,7 @@
     ['nfl', /nfl/, /^nfl/i, ['#013369', '#00163D']],
     ['globoplay', /globoplay/, /globoplay/i, ['#FF8A1F', '#FF2D5A']],
     ['jellyfin', /jellyfin/i, /jellyfin/i, ['#AA5CC3', '#00A4DC']],
+    ['stremio', /stremio/i, /stremio/i, ['#7B5BF5', '#3B2A8F']],
     ['spotify', /spotify/, /spotify/i, ['#1DB954', '#0F7A36']]
   ];
   // Apps shown at once, as on Android: 8 (today's smallest tiles, 178 wide); the shelf scrolls for the rest. The
@@ -419,8 +420,24 @@
       }
       if (!out.length) out = apps.slice(0, FEW_APPS);
     }
-    shelf = out;
-    others = apps.filter(function (x) { return shelf.indexOf(x) < 0; });
+    others = apps.filter(function (x) { return out.indexOf(x) < 0; });
+    shelf = out.concat(shelfInputs());
+  }
+
+  /**
+   * inputs_on_shelf in config.properties: Live TV and the HDMI ports join the shelf after the apps, in the drawer's
+   * order (Home Settings > Inputs), and leave the drawer. They open as the drawer's did; the shelf's editor skips them.
+   */
+  function shelfInputs() {
+    if (!CONFIG.inputsOnShelf) return [];
+    return orderedInputs().map(function (x) { return {id: x.id, title: x.label || tr('Live TV'), input: x}; });
+  }
+
+  /** An input's tile on the shelf: its symbol and its name, on glass (no brand color), dim when nothing is plugged in. */
+  function inputFace(item, box) {
+    box.className += ' input' + (item.input.connected ? '' : ' off');
+    sym(item.input.symbol || 'hdmi', box);
+    el('div', 'label', box, I18N.name(item.title));
   }
 
   // MARK: - Focus
@@ -703,7 +720,8 @@
       t.style.top = (854 + 126 - th) + 'px';
       t.style.width = tw + 'px';
       t.style.height = th + 'px';
-      face(shelf[i], t, wordFit(shelf[i].title, tw, 30));
+      if (shelf[i].input) inputFace(shelf[i], t);
+      else face(shelf[i], t, wordFit(shelf[i].title, tw, 30));
       hover(t, Z.SHELF, i);
     }
     // More apps than fit: a small arrow inside the glass's edge on each side that has more, where no tile reaches
@@ -751,7 +769,7 @@
     var d = $('drawer');
     d.innerHTML = '';
     drawerItems = [];
-    var shown = orderedInputs();
+    var shown = CONFIG.inputsOnShelf ? [] : orderedInputs();   // inputs_on_shelf: they're on the shelf instead
     for (var i = 0; i < shown.length; i++) {
       var x = shown[i];
       drawerItems.push({label: x.label || tr('Live TV'), symbol: x.symbol, off: !x.connected, run: launcher(x.id, x.label)});
@@ -789,6 +807,7 @@
     var old = d.querySelectorAll('.panel');
     for (var o = 0; o < old.length; o++) d.removeChild(old[o]);
     var wx = Prefs.weather(), coins = Data.activeCoins(), qt = coins.length > 0;
+    if (MINI_WEATHER || Data.indexesOn()) { panelRow(d, wx, coins); return; }
     var split = 80 + 1760 * 0.585;
     if (wx) {
       var w = el('div', 'panel glass', d);
@@ -807,7 +826,51 @@
     }
   }
 
+  /** weather_card=mini in config.properties: the weather as a small card, the conditions now and the day's range. */
+  var MINI_WEATHER = CONFIG.weatherCard === 'mini';
+
+  /**
+   * The drawer's cards with a small weather card or the stock indexes (stock_indexes): left to right the weather, crypto
+   * and the indexes, 32 apart across the same 1760. The small weather card keeps its width; the full one takes as much
+   * as it does beside crypto alone; crypto and the indexes share the rest.
+   */
+  function panelRow(d, wx, coins) {
+    var row = [];
+    if (wx) row.push({id: 'weather', width: MINI_WEATHER ? 400 : 0, draw: renderWeather});
+    if (coins.length) row.push({id: 'prices', draw: function (card) { renderPrices(card, coins); }});
+    if (Data.indexesOn()) row.push({id: 'indexes', draw: renderIndexes});
+    if (!row.length) return;
+    var gap = 32, fixed = 0, flex = 0, i;
+    if (wx && !MINI_WEATHER) row[0].width = row.length > 1 ? Math.round(1760 * (row.length > 2 ? 0.46 : 0.585)) - gap / 2 : 1760;
+    for (i = 0; i < row.length; i++) { if (row[i].width) fixed += row[i].width; else flex++; }
+    var share = flex ? (1760 - fixed - gap * (row.length - 1)) / flex : 0, x = 80;
+    for (i = 0; i < row.length; i++) {
+      var card = el('div', 'panel glass', d);
+      card.id = row[i].id;
+      startAt(card, x);
+      card.style.width = (row[i].width || share) + 'px';
+      row[i].draw(card);
+      x += (row[i].width || share) + gap;
+    }
+  }
+
+  function renderIndexes(card) {
+    var list = Data.indexes, stale = Data.staleness(Data.indexesAt, 5 * 60000);
+    el('div', 'head', card, tr('Markets'));
+    el('div', 'side', card, stale ? trf('quotes|{ago}', {ago: stale}) : tr('Today'));
+    if (!list.length) { el('div', 'empty', card, tr('No market data right now.')); return; }
+    for (var j = 0; j < list.length && j < 4; j++) {
+      var x = list[j], row = el('div', 'coin', card);
+      row.style.top = (86 + 52 * j) + 'px';
+      el('span', 'flag', row, x.country);
+      el('span', 'n', row, x.name);
+      el('span', 'p', row, Data.points(x.last));
+      if (!isNaN(x.change)) el('span', 'c ' + (x.change >= 0 ? 'up' : 'down'), row, Data.change(x.change));
+    }
+  }
+
   function renderWeather(card) {
+    setClass(card, 'mini', MINI_WEATHER);
     el('div', 'head', card, Data.city || tr('Weather'));
     var w = Data.weather;
     if (!w) {
@@ -824,6 +887,7 @@
     else extraShown = '';
     setClass(card, 'with-extra', !!extraShown);   // the card grows the line only when it has one: otherwise, main's
     el('div', 'range', card, trf('H:{max}', {max: Data.degrees(w.max)}) + '   ' + trf('L:{min}', {min: Data.degrees(w.min)}));
+    if (MINI_WEATHER) return;   // the small card stops at today's range: no hours, no sunrise
     el('div', 'split', card);
     // Home Settings → Forecast: the next 6 hours or the next 5 days (the hours until a forecast has days).
     var days = Prefs.forecast() === 'days' && w.days && w.days.length > 0, list = days ? w.days : w.hours, n = days ? 5 : 6;
@@ -1534,7 +1598,7 @@
   var editKind = 'shelf';   // which editor the sheet shows: 'shelf' (apps) or 'inputs'
 
   function editList() {
-    var ids = shelf.map(function (a) { return a.id; });
+    var ids = shelf.filter(function (a) { return !a.input; }).map(function (a) { return a.id; });
     return {ids: ids, rows: apps.slice().sort(function (a, b) {
       var ia = ids.indexOf(a.id), ib = ids.indexOf(b.id);
       if (ia >= 0 || ib >= 0) return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
@@ -1638,6 +1702,7 @@
     }
     Prefs.set('inputsOrder', order);
     Prefs.set('inputsHidden', hidden);
+    if (CONFIG.inputsOnShelf) { pickShelf(); renderShelf(); }
     renderDrawer();
     var again = inputsEditList();
     for (var i = 0; i < again.rows.length; i++) if (again.rows[i].key === x.key) st.edit = i;
@@ -1738,6 +1803,17 @@
     return 0;
   }
 
+  /** inputs_on_shelf: where the HDMI Inputs button lands on the shelf, the first HDMI port there (else the first input). */
+  function shelfPort() {
+    var first = -1;
+    for (var i = 0; i < shelf.length; i++) {
+      if (!shelf[i].input) continue;
+      if (shelf[i].input.key !== 'live') return i;
+      if (first < 0) first = i;
+    }
+    return Math.max(0, first);
+  }
+
   /** The Live TV button's choice as this TV can open it: Samsung TV Plus kept from a TV that had it counts as Live TV
    *  here (the tip, the icon and the row's next step agree), and comes back with the app. */
   function boxKey() {
@@ -1765,6 +1841,7 @@
       case Z.TOP:
         if (st.top < 3) return;
         if (st.top === 3) { var box2 = boxTV(); if (box2) launcher(box2.id, boxLabel())(); }
+        else if (st.top === 4 && CONFIG.inputsOnShelf) { st.zone = Z.SHELF; st.shelf = shelfPort(); updateFocus(); }
         else if (st.top === 4) { st.zone = Z.SHELF; openDrawer(); st.drawer = firstPort(); updateFocus(); }
         else openSettings();
         return;
@@ -2136,6 +2213,7 @@
       pickShelf();
       TV.inputs(function (list2) {
         inputs = list2;
+        if (CONFIG.inputsOnShelf) pickShelf();   // the shelf's inputs, now that the TV has listed them
         if (done) done();
       });
     });
